@@ -94,48 +94,34 @@ export const createUserController = async (options: {name: string; email: string
     }
 }
 
-//login user
-export const loginUserController = async (options: {email: string; password: string}) => {
+export const loginUserController = async (options: { email: string; password: string }) => {
     try {
         const user = await prisma.user.findFirst({
-            where: {
-                email: options.email,
-            }
-        })
+            where: { email: options.email, deletedAt: null }
+        });
 
         if (!user) {
-            return {
-                status: "error",
-                message: "Invalid email or password"
-            }
-        }
-        if (user?.deletedAt){
-            return {
-                msg: "User has been deleted"
-            }
+            return { status: "error", message: "Invalid email or password" };
         }
 
-        //compere
         const isPasswordValid = await bcrypt.compare(options.password, user.password);
         if (!isPasswordValid) {
-            return {
-                status: "error",
-                message: "Invalid email or password"
-            }
+            return { status: "error", message: "Invalid email or password" };
         }
 
-        return {
-            status: "success",
-            data: user
-        }
+        return { 
+            status: "success", 
+            data: {
+                id: user.id,
+                name: user.name,
+                email: user.email,
+            } 
+        };
     } catch (error) {
         console.error("Error logging in user:", error);
-        return {
-            status: "error",
-            message: "Failed to login user"
-        }
+        return { status: "error", message: "Failed to login user" };
     }
-}
+};
 
 //update user
 export const updateUserController = async (id: string, options: {name: string; email: string; password: string}) => {
