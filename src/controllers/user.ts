@@ -1,4 +1,5 @@
 import prisma from "../database/prismaClient";
+import bcrypt from "bcrypt";    
 
 //get all users
 export const getAllUsersController = async () => {
@@ -56,11 +57,22 @@ export const getUserByIdController = async (id: string) => {
 //register
 export const createUserController = async (options: {name: string; email: string; password: string}) => {
     try {
+        const existingUser = await prisma.user.findUnique({
+            where:{
+                email: options.email
+            }
+        })
+        if (existingUser){
+            return{
+                status: "error",
+                message: "User already exists"
+            }
+        }
         const user = await prisma.user.create({
             data: {
                 name: options.name,
                 email: options.email,
-                password: options.password
+                password: await bcrypt.hash(options.password,10)
             }
         })
         return {
@@ -88,9 +100,30 @@ export const loginUserController = async (options: {email: string; password: str
         const user = await prisma.user.findFirst({
             where: {
                 email: options.email,
-                password: options.password
             }
         })
+
+        if (!user) {
+            return {
+                status: "error",
+                message: "Invalid email or password"
+            }
+        }
+        if (user?.deletedAt){
+            return {
+                msg: "User has been deleted"
+            }
+        }
+
+        //compere
+        const isPasswordValid = await bcrypt.compare(options.password, user.password);
+        if (!isPasswordValid) {
+            return {
+                status: "error",
+                message: "Invalid email or password"
+            }
+        }
+
         return {
             status: "success",
             data: user
